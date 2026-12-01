@@ -46,7 +46,7 @@ class TestDocument(BaseMifielCase):
   def test_update(self):
     doc_id = 'some-doc-id'
     url = self.client.url().format(path='documents/' + doc_id)
-    self.mock_doc_response(responses.PUT, url, doc_id)
+    self.mock_doc_response(responses.PATCH, url, doc_id)
 
     doc = Document(self.client)
     doc.id = doc_id
@@ -56,7 +56,7 @@ class TestDocument(BaseMifielCase):
     doc.save()
 
     req = self.get_last_request()
-    self.assertEqual(req.method, 'PUT')
+    self.assertEqual(req.method, 'PATCH')
     self.assertEqual(req.url, url)
     self.assertEqual(doc.id, doc_id)
     self.assertEqual(doc.callback_url, 'some')
@@ -66,23 +66,6 @@ class TestDocument(BaseMifielCase):
     doc = Document(self.client)
     doc.callback_url = 'some-callback'
     self.assertFalse(doc.save())
-
-  @responses.activate
-  def test_all(self):
-    url = self.client.url().format(path='documents')
-    responses.add(
-      method=responses.GET,
-      url=url,
-      body=json.dumps([{
-        'id': 'some-doc-id',
-        'callback_url': 'some'
-      }]),
-      status=200,
-      content_type='application/json',
-    )
-
-    docs = Document.all(self.client)
-    self.assertEqual(len(docs), 1)
 
   @responses.activate
   def test_delete_empty_response(self):

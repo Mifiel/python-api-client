@@ -37,8 +37,12 @@ class Template(Base):
     template.process_request('post', data=data)
     return template
 
+  def save(self):
+    if self.id is None:
+      return False
+    self.process_request('patch', url=self.url(self.id), data=self.get_data())
+
   @staticmethod
   def delete(client, template_id):
     base = Template(client)
-    response = base.execute_request('delete', url=base.url(template_id))
-    return response.json()
+    return base.execute_request('delete', url=base.url(template_id))
