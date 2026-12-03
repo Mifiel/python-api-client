@@ -4,6 +4,7 @@ from mifiellib import BaseMifielCase
 import json
 import responses
 import os.path
+from urllib.parse import parse_qs
 
 class TestTemplate(BaseMifielCase):
   def setUp(self):
@@ -80,8 +81,14 @@ class TestTemplate(BaseMifielCase):
     tmpl.save()
 
     req = self.get_last_request()
+    body = req.body.decode() if isinstance(req.body, bytes) else req.body
     self.assertEqual(req.method, 'PATCH')
     self.assertEqual(req.url, url)
+    self.assertEqual(parse_qs(body), {
+      'id': [tmpl_id],
+      'random_param': ['random-param'],
+      'other_param': ['other-param'],
+    })
     self.assertEqual(tmpl.id, tmpl_id)
     assert req.headers['Authorization'] is not None
 

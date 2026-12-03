@@ -3,6 +3,7 @@ from mifiellib import BaseMifielCase
 
 import responses
 import os.path
+from urllib.parse import parse_qs
 
 try:
   import simplejson as json
@@ -56,8 +57,15 @@ class TestDocument(BaseMifielCase):
     doc.save()
 
     req = self.get_last_request()
+    body = req.body.decode() if isinstance(req.body, bytes) else req.body
     self.assertEqual(req.method, 'PATCH')
     self.assertEqual(req.url, url)
+    self.assertEqual(parse_qs(body), {
+      'id': [doc_id],
+      'callback_url': ['some-callback'],
+      'random_param': ['random-param'],
+      'other_param': ['other-param'],
+    })
     self.assertEqual(doc.id, doc_id)
     self.assertEqual(doc.callback_url, 'some')
     assert req.headers['Authorization'] is not None
