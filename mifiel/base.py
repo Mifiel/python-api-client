@@ -48,6 +48,11 @@ class Base(object):
           if file: file[1].close()
     elif method == 'put':
       response = requests.put(**kwargs)
+    elif method == 'patch':
+      kwargs.update({
+        'data': data,
+      })
+      response = requests.patch(**kwargs)
     elif method == 'get':
       response = requests.get(**kwargs)
     elif method == 'delete':

@@ -4,6 +4,7 @@ from mifiellib import BaseMifielCase
 import json
 import responses
 import os.path
+from urllib.parse import parse_qs
 
 class TestTemplate(BaseMifielCase):
   def setUp(self):
@@ -61,22 +62,17 @@ class TestTemplate(BaseMifielCase):
     responses.add(
       method=responses.DELETE,
       url=url,
-      body=json.dumps({
-        'status': 'success',
-        'message': 'Destroyed document#some-doc-id',
-        'data': { 'id': 'some-doc-id'}
-      }),
-      status=200,
-      content_type='application/json',
+      body='',
+      status=205,
     )
     response = Template.delete(self.client, 'some-doc-id')
-    self.assertEqual(response['status'], 'success')
+    self.assertEqual(response.status_code, 205)
 
   @responses.activate
   def test_update(self):
     tmpl_id = 'some-tmpl-id'
     url = self.client.url().format(path='templates/' + tmpl_id)
-    self.mock_tmpl_response(responses.PUT, url, tmpl_id)
+    self.mock_tmpl_response(responses.PATCH, url, tmpl_id)
 
     tmpl = Template(self.client)
     tmpl.id = tmpl_id
@@ -85,8 +81,14 @@ class TestTemplate(BaseMifielCase):
     tmpl.save()
 
     req = self.get_last_request()
-    self.assertEqual(req.method, 'PUT')
+    body = req.body.decode() if isinstance(req.body, bytes) else req.body
+    self.assertEqual(req.method, 'PATCH')
     self.assertEqual(req.url, url)
+    self.assertEqual(parse_qs(body), {
+      'id': [tmpl_id],
+      'random_param': ['random-param'],
+      'other_param': ['other-param'],
+    })
     self.assertEqual(tmpl.id, tmpl_id)
     assert req.headers['Authorization'] is not None
 

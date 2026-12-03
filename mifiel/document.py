@@ -18,16 +18,10 @@ class Document(Base):
     doc.process_request('get', url=doc.url(doc_id))
     return doc
 
-  @staticmethod
-  def all(client):
-    base = Document(client)
-    response = base.execute_request('get', url=base.url())
-    result = []
-    for single in response.json():
-      obj = Document(client)
-      obj.set_data(single)
-      result.append(obj)
-    return result
+  def save(self):
+    if self.id is None:
+      return False
+    self.process_request('patch', url=self.url(self.id), data=self.get_data())
 
   @staticmethod
   def create(client, signatories, **kwargs):
