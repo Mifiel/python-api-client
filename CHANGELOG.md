@@ -1,5 +1,12 @@
 # Changelog #
 
+## [2.0.1](https://github.com/Mifiel/python-api-client/compare/v2.0.0...v2.0.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* PATCH document and template updates ([#67](https://github.com/Mifiel/python-api-client/issues/67)) ([dbec55f](https://github.com/Mifiel/python-api-client/commit/dbec55f7dd92a6b31b4454d8ccd2290fea164886))
+
 ## v2.0.0 - 21.Aug.2026
 
 ### Breaking changes
