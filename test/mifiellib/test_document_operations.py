@@ -1,4 +1,6 @@
+import io
 import json
+import zipfile
 from unittest.mock import patch
 
 import pytest
@@ -59,8 +61,24 @@ def test_delete_stakeholder_preserves_empty_response_and_status(document, status
 
 
 @responses.activate
+def test_zip_is_written_without_binary_changes(document, tmp_path):
+  archive = io.BytesIO()
+  with zipfile.ZipFile(archive, 'w') as zip_file:
+    zip_file.writestr('signed.pdf', b'%PDF-1.4\n\x00\xff')
+    zip_file.writestr('signature.xml', b'<signature/>')
+  payload = archive.getvalue()
+  responses.get(document.url('document-id/zip'), body=payload,
+                content_type='application/zip')
+  path = tmp_path / 'nested' / 'signed.zip'
+  document.save_zip(path)
+  assert path.read_bytes() == payload
+  with zipfile.ZipFile(path) as zip_file:
+    assert zip_file.testzip() is None
+
+
+@responses.activate
 @pytest.mark.parametrize('method,endpoint', [
-  ('save_file_signed', 'file_signed'), ('save_xml', 'xml'),
+  ('save_zip', 'zip'), ('save_file_signed', 'file_signed'), ('save_xml', 'xml'),
 ])
 def test_failed_download_does_not_overwrite_existing_file(document, tmp_path, method, endpoint):
   path = tmp_path / 'existing'
@@ -81,10 +99,21 @@ def test_xml_is_written_as_original_bytes(document, tmp_path):
   assert path.read_bytes() == payload
 
 
+@pytest.mark.parametrize('timeout', [None, 7])
+def test_zip_uses_download_timeout(document, tmp_path, timeout):
+  if timeout:
+    document.client.set_timeout(timeout)
+  with patch('mifiel.document.requests.get') as get:
+    get.return_value.content = b'zip'
+    document.save_zip(tmp_path / 'file.zip')
+  assert get.call_args.kwargs['timeout'] == (timeout or 30)
+
+
 @pytest.mark.parametrize('operation,args', [
   ('get_state', []), ('add_stakeholder', [{}]),
   ('update_stakeholder', ['stakeholder-id', {}]),
-  ('delete_stakeholder', ['stakeholder-id']), ('save_xml', ['unused.xml']),
+  ('delete_stakeholder', ['stakeholder-id']), ('save_zip', ['unused.zip']),
+  ('save_xml', ['unused.xml']),
 ])
 def test_document_id_required_before_network(document, operation, args):
   document.id = None

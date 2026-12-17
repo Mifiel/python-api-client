@@ -162,6 +162,10 @@ class Document(Base):
   def save_file_signed(self, path):
     self._save_download(path, 'file_signed')
 
+  def save_zip(self, path):
+    """Download the signed PDF/XML archive to a local file."""
+    self._save_download(path, 'zip')
+
   def save_xml(self, path):
     self._save_download(path, 'xml')
 
