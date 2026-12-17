@@ -76,6 +76,23 @@ class TestDocument(BaseMifielCase):
     self.assertFalse(doc.save())
 
   @responses.activate
+  def test_all(self):
+    url = self.client.url().format(path='documents')
+    responses.add(
+      method=responses.GET,
+      url=url,
+      body=json.dumps([{
+        'id': 'some-doc-id',
+        'callback_url': 'some'
+      }]),
+      status=200,
+      content_type='application/json',
+    )
+
+    docs = Document.all(self.client)
+    self.assertEqual(len(docs), 1)
+
+  @responses.activate
   def test_delete_empty_response(self):
     url = self.client.url().format(path='documents')
     url = '{}/{}'.format(url, 'some-doc-id')

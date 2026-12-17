@@ -62,11 +62,29 @@ class TestTemplate(BaseMifielCase):
     responses.add(
       method=responses.DELETE,
       url=url,
+      body=json.dumps({
+        'status': 'success',
+        'message': 'Destroyed document#some-doc-id',
+        'data': { 'id': 'some-doc-id'}
+      }),
+      status=200,
+      content_type='application/json',
+    )
+    response = Template.delete(self.client, 'some-doc-id')
+    self.assertEqual(response['status'], 'success')
+
+  @responses.activate
+  def test_delete_empty_response(self):
+    url = self.client.url().format(path='templates')
+    url = '{}/{}'.format(url, 'some-doc-id')
+    responses.add(
+      method=responses.DELETE,
+      url=url,
       body='',
       status=205,
     )
     response = Template.delete(self.client, 'some-doc-id')
-    self.assertEqual(response.status_code, 205)
+    self.assertEqual(response['status'], 'success')
 
   @responses.activate
   def test_update(self):
