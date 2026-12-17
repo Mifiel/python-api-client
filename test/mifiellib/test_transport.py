@@ -69,12 +69,32 @@ def test_http_errors_raise_before_returning_json(client, method):
   assert error.value.response.status_code == 403
 
 
+@responses.activate
+@pytest.mark.parametrize('resource', [Document, Template, Webhook])
+def test_collection_errors_do_not_become_resource_lists(client, resource):
+  responses.get(resource(client).url(), json={'error': 'unauthorized'}, status=401)
+  with pytest.raises(requests.HTTPError):
+    resource.all(client)
+
+
 def test_upload_is_closed_when_connection_fails(client):
   upload = io.BytesIO(b'pdf data')
   with (patch('mifiel.base.requests.post', side_effect=requests.ConnectionError),
         pytest.raises(requests.ConnectionError)):
     Base(client, 'documents').execute_request('post', files={'file': ('file.pdf', upload)})
   assert upload.closed
+
+
+@responses.activate
+def test_create_upload_does_not_send_local_path_as_a_form_field(client, tmp_path):
+  path = tmp_path / 'local-private-name.pdf'
+  path.write_bytes(b'%PDF-1.4\n')
+  responses.post(Document(client).url(), json={'id': 'document-id'})
+  Document.create(client, [{'email': 'signer@example.com'}], file=path, send_invites=False)
+  body = responses.calls[0].request.body
+  assert body.count(b'name="file"') == 1
+  assert str(path).encode() not in body
+  assert b'\r\nfalse\r\n' in body
 
 
 def test_explicit_timeout_reaches_every_request_method(client):

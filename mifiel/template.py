@@ -2,6 +2,10 @@ from mifiel import Base, Document
 import mimetypes
 from os.path import basename
 import requests
+try:
+    import simplejson as json
+except ImportError:
+    import json
 
 class Template(Base):
   def __init__(self, client):
@@ -45,4 +49,10 @@ class Template(Base):
   @staticmethod
   def delete(client, template_id):
     base = Template(client)
-    return base.execute_request('delete', url=base.url(template_id))
+    response = base.execute_request('delete', url=base.url(template_id))
+    try:
+      return response.json()
+    except json.JSONDecodeError:
+      if response.status_code in [204, 205]:
+        return {'status': 'success'}
+      return response.text

@@ -1,4 +1,4 @@
-from mifiel import Base, Response
+from mifiel import Base
 import mimetypes
 import os
 from os.path import basename
@@ -18,6 +18,17 @@ class Document(Base):
     doc.process_request('get', url=doc.url(doc_id))
     return doc
 
+  @staticmethod
+  def all(client):
+    base = Document(client)
+    response = base.execute_request('get', url=base.url())
+    result = []
+    for single in response.json():
+      obj = Document(client)
+      obj.set_data(single)
+      result.append(obj)
+    return result
+
   def save(self):
     if self.id is None:
       return False
@@ -36,6 +47,7 @@ class Document(Base):
       raise ValueError('A name is required when using hash')
 
     data = kwargs.copy()
+    data.pop('file', None)
     signatory_array_fields = []
     for index, item in enumerate(signatories):
       for key, val in item.items():
@@ -63,13 +75,14 @@ class Document(Base):
     if signatory_array_fields:
       data = list(data.items()) + signatory_array_fields
 
-    if file:
-      mimetype = mimetypes.guess_type(file)[0]
-      _file = open(file, 'rb')
-      file = {'file': (basename(_file.name), _file, mimetype)}
-
     doc = Document(client)
-    doc.process_request('post', data=data, files=file)
+    if file:
+      mimetype = mimetypes.guess_type(str(file))[0]
+      with open(file, 'rb') as upload:
+        files = {'file': (basename(upload.name), upload, mimetype)}
+        doc.process_request('post', data=data, files=files)
+    else:
+      doc.process_request('post', data=data)
     return doc
 
   def request_signature(self, signer, cc=None):
