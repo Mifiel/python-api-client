@@ -85,10 +85,38 @@ class Document(Base):
       doc.process_request('post', data=data)
     return doc
 
+  def get_state(self):
+    """Return document state, signing groups and stakeholders as a dictionary."""
+    response = self.execute_request('get', url=self.url(self._document_path('state')))
+    return response.json()
+
+  def add_stakeholder(self, params):
+    """Add a signer or reviewer and return the decoded API response."""
+    response = self.execute_request(
+      'post', url=self.url(self._document_path('stakeholders')), json=params,
+    )
+    return response.json()
+
+  def update_stakeholder(self, stakeholder_id, params):
+    """Update a stakeholder without replacing this document's attributes."""
+    response = self.execute_request(
+      'put', url=self.url(self._stakeholder_path(stakeholder_id)), json=params,
+    )
+    return response.json()
+
+  def delete_stakeholder(self, stakeholder_id):
+    """Return the HTTP response, including empty 204 or 205 responses."""
+    return self.execute_request('delete', url=self.url(self._stakeholder_path(stakeholder_id)))
+
   def _document_path(self, operation):
     if not self.id:
       raise ValueError('Document id is required')
     return f'{self.id}/{operation}'
+
+  def _stakeholder_path(self, stakeholder_id):
+    if not stakeholder_id:
+      raise ValueError('Stakeholder id is required')
+    return self._document_path(f'stakeholders/{stakeholder_id}')
 
   def request_signature(self, signer, cc=None):
     path = '{}/{}'.format(self.id, 'request_signature')

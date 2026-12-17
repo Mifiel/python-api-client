@@ -18,6 +18,47 @@ def document():
 
 
 @responses.activate
+def test_state_preserves_document_attributes(document):
+  state = {'id': document.id, 'state': 'pending', 'signing_groups': [{'stakeholders': []}]}
+  responses.get(document.url('document-id/state'), json=state)
+  assert document.get_state() == state
+  assert document.get_data() == {'id': 'document-id'}
+
+
+@responses.activate
+@pytest.mark.parametrize('operation,method,status', [
+  ('add_stakeholder', 'POST', 201), ('update_stakeholder', 'PUT', 200),
+])
+def test_stakeholder_payloads_and_results(document, operation, method, status):
+  payload = {
+    'email': 'reviewer@example.com', 'type': 'reviewer', 'name': 'José',
+    'send_invite': False, 'allowed_signature_methods': ['FEA', 'FESCV'],
+  }
+  path = 'document-id/stakeholders'
+  args = [payload]
+  if operation == 'update_stakeholder':
+    path += '/stakeholder-id'
+    args.insert(0, 'stakeholder-id')
+  result = {'id': 'stakeholder-id', **payload}
+  responses.add(method, document.url(path), json=result, status=status)
+  assert getattr(document, operation)(*args) == result
+  request = responses.calls[0].request
+  assert json.loads(request.body) == payload
+  assert request.headers['Content-Type'] == 'application/json'
+  assert document.id == 'document-id'
+
+
+@responses.activate
+@pytest.mark.parametrize('status', [204, 205])
+def test_delete_stakeholder_preserves_empty_response_and_status(document, status):
+  responses.delete(document.url('document-id/stakeholders/stakeholder-id'), status=status)
+  response = document.delete_stakeholder('stakeholder-id')
+  assert isinstance(response, requests.Response)
+  assert response.status_code == status
+  assert response.content == b''
+
+
+@responses.activate
 @pytest.mark.parametrize('method,endpoint', [
   ('save_file_signed', 'file_signed'), ('save_xml', 'xml'),
 ])
@@ -41,9 +82,19 @@ def test_xml_is_written_as_original_bytes(document, tmp_path):
 
 
 @pytest.mark.parametrize('operation,args', [
-  ('save_xml', ['unused.xml']),
+  ('get_state', []), ('add_stakeholder', [{}]),
+  ('update_stakeholder', ['stakeholder-id', {}]),
+  ('delete_stakeholder', ['stakeholder-id']), ('save_xml', ['unused.xml']),
 ])
 def test_document_id_required_before_network(document, operation, args):
   document.id = None
   with pytest.raises(ValueError, match='Document id'):
+    getattr(document, operation)(*args)
+
+
+@pytest.mark.parametrize('operation,args', [
+  ('update_stakeholder', ['', {}]), ('delete_stakeholder', ['']),
+])
+def test_stakeholder_id_required_before_network(document, operation, args):
+  with pytest.raises(ValueError, match='Stakeholder id'):
     getattr(document, operation)(*args)
